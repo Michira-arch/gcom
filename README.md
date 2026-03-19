@@ -46,6 +46,7 @@ These results are preliminary. Thorough scaling analysis and cross-benchmark eva
 
 ## Project Layout
 
+```text
 .
 ├── config.py       # TrainConfig dataclass — all hyperparameters
 ├── model.py        # MultiHeadSelfConv, GatedMLP, RMSNorm, CausalConvLM
@@ -53,6 +54,7 @@ These results are preliminary. Thorough scaling analysis and cross-benchmark eva
 ├── train.py        # Training loop, gradient estimation, evaluation
 ├── inference.py    # Interactive CLI generation session
 └── main.py         # Entrypoint — ties training and inference together
+```
 
 
 
