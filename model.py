@@ -74,11 +74,6 @@ class MultiHeadSelfConv(nn.Module):
         self.out_proj   = nn.Linear(d_model, d_model, bias=False)
         self.mid_norm   = nn.GroupNorm(num_groups=num_alpha_heads, num_channels=d_model)
 
-        # Learnable per-head exponential decay rates
-        head_idx = torch.arange(num_alpha_heads, dtype=torch.float32)
-        initial_rates = 8.0 / (2.0 ** head_idx)
-        self.decay_params = nn.Parameter(torch.log(torch.exp(initial_rates) - 1))
-
         # Inference cache — non-persistent (excluded from state_dict)
         self.register_buffer("_cached_alphas", None, persistent=False)
         self.register_buffer("_cached_betas",  None, persistent=False)
@@ -111,16 +106,6 @@ class MultiHeadSelfConv(nn.Module):
     # Core
     # ------------------------------------------------------------------
 
-    def _decay_mask(self, length: int, device: torch.device) -> Tensor:
-        """Full causal decay mask — shape ``(1, H, T, 1)``."""
-        rates = F.softplus(self.decay_params)
-        times = torch.arange(length, device=device, dtype=torch.float32)
-        return torch.exp(
-            -rates.view(1, -1, 1, 1)
-            * times.view(1, 1, -1, 1)
-            / self.max_seq_len
-        )
-
     def forward(self, x: Tensor) -> Tensor:
         """
         Parameters
@@ -149,12 +134,7 @@ class MultiHeadSelfConv(nn.Module):
             if self.alpha_heads_per_beta_group > 1:
                 beta_new = beta_new.repeat_interleave(self.alpha_heads_per_beta_group, dim=1)
 
-            # 2. Apply positional decay for this specific time-step
-            rates = F.softplus(self.decay_params)
-            step_decay = torch.exp(-rates * self._cached_seq_len / self.max_seq_len)
-            beta_new = beta_new * step_decay.view(1, H, 1, 1)
-
-            # 3. Append to cache and convolve via dot-product over time axis
+            # 2. Append to cache and convolve via dot-product over time axis
             self._cached_alphas  = torch.cat([self._cached_alphas, alpha_new], dim=2)
             self._cached_betas   = torch.cat([self._cached_betas,  beta_new],  dim=2)
             self._cached_seq_len += 1
@@ -182,8 +162,6 @@ class MultiHeadSelfConv(nn.Module):
 
         if self.alpha_heads_per_beta_group > 1:
             betas = betas.repeat_interleave(self.alpha_heads_per_beta_group, dim=1)
-
-        betas = betas * self._decay_mask(T, x.device)
 
         # Populate cache during inference prefill (not during training)
         if not self.training:

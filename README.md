@@ -20,7 +20,7 @@ These streams are combined via causal convolution:
 output[t] = Σ_{τ≤t}  alpha[τ] · beta[t − τ]
 ```
 
-- **Learnable Exponential Decay (Bias):** The core of the model is `alpha * beta`, where `*` denotes convolution. There exists a time-decay on the convolutional connections that acts as a bias. This decay bias is not necessary for the model to work, but it was explicitly designed to help the model learn syntactic dependencies *faster* at initialization.
+- **Long-Range Receptive Fields:** The model uses purely input-dependent causal convolution without artificial decay constraints. This allows the network to maintain long-range receptive fields across the entire context window, enabling it to aggregate information from distant tokens as effectively as local ones.
 - **Group Normalization:** GroupNorm is applied after the inner residual inside the convolutional block (operating over the channel dimension), rather than LayerNorm. The hypothesis is that GroupNorm provides better energy stability across the sequence dimension, though this remains an open empirical question.
 
 ## Architecture & Complexity
@@ -89,8 +89,7 @@ This architecture is an open experiment. Further rigorous analysis into scaling 
 
 - Scaling study: Characterize loss scaling laws vs. model size and training tokens to understand where the architecture falls on the efficiency frontier.
 - Benchmarking: Evaluate on a broader task suite (ARC, WinoGrande, LAMBADA) to map the architecture's strengths and failure modes.
-- Ablations: Quantify the individual contribution of the beta stream, learnable decay, and GroupNorm via controlled ablation studies.
-- Decay schedules: Compare learnable decay vs. fixed linear/cosine schedules for long-range dependency capture.
+- Ablations: Quantify the individual contribution of the beta stream and GroupNorm via controlled ablation studies.
 - Kernel optimization: Implement a FlashAttention-style fused kernel for the time-domain dot-product path to reduce memory bandwidth at inference.
 - Alternative activations: Explore GELU and SwiGLU for the beta projection in place of Mish + SiLU.
 - Longer contexts: Benchmark FFT-path throughput vs. Transformers at sequence lengths of 4K, 8K, 32K tokens — the regime where $O(N \log N)$ scaling is most meaningful.
